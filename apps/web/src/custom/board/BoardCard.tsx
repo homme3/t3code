@@ -16,8 +16,8 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import type { BoardCardModel } from "./board";
 import { BoardRequests } from "./BoardRequests";
-import { BoardSettledActions } from "./BoardSettledActions";
 import { BoardTaskTimeline } from "./BoardTaskTimeline";
+import { BoardThreadActions } from "./BoardThreadActions";
 import { boardMessages } from "./messages";
 
 function CardTasks({ threadRef }: { threadRef: ScopedThreadRef }) {
@@ -109,7 +109,11 @@ export function BoardCard({
           ownRequest={thread.hasPendingApprovals || thread.hasPendingUserInput}
         />
       ) : null}
-      {thread.settledOverride === "settled" ? <BoardSettledActions threadRef={threadRef} /> : null}
+      {thread.settledOverride === "settled" ? (
+        <BoardThreadActions threadRef={threadRef} actions={["unsettle", "archive", "delete"]} />
+      ) : status === "ready" ? (
+        <BoardThreadActions threadRef={threadRef} actions={["settle"]} />
+      ) : null}
     </article>
   );
 }

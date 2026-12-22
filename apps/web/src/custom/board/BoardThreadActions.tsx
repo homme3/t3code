@@ -6,10 +6,16 @@ import { useThreadActionMenu } from "../../hooks/useThreadActionMenu";
 import { useEnvironmentScope } from "../../state/session";
 import { boardMessages } from "./messages";
 
-const ACTIONS = ["unsettle", "archive", "delete"] as const;
+type BoardAction = "settle" | "unsettle" | "archive" | "delete";
 
 /** 確認・取り消し・失敗の通知は、スレッドのメニューと同じ処理に任せる。 */
-export function BoardSettledActions({ threadRef }: { threadRef: ScopedThreadRef }) {
+export function BoardThreadActions({
+  threadRef,
+  actions,
+}: {
+  threadRef: ScopedThreadRef;
+  actions: ReadonlyArray<BoardAction>;
+}) {
   const copy = boardMessages();
   const permitted = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const { readMenu } = useThreadActionMenu({
@@ -18,14 +24,14 @@ export function BoardSettledActions({ threadRef }: { threadRef: ScopedThreadRef 
     canShareWithGuest: false,
   });
   const [running, setRunning] = useState(false);
-  const run = async (action: (typeof ACTIONS)[number]) => {
+  const run = async (action: BoardAction) => {
     setRunning(true);
     await readMenu()?.run(action);
     setRunning(false);
   };
   return (
     <div className="relative z-10 flex flex-wrap gap-1.5 self-start">
-      {ACTIONS.map((action) => (
+      {actions.map((action) => (
         <Button
           key={action}
           size="xs"
