@@ -111,7 +111,7 @@ export function BoardCard({
       ) : null}
       {thread.settledOverride === "settled" ? (
         <BoardThreadActions threadRef={threadRef} actions={["unsettle", "archive", "delete"]} />
-      ) : status === "ready" ? (
+      ) : status === "ready" || status === "failed" || status === "limited" ? (
         <BoardThreadActions threadRef={threadRef} actions={["settle"]} />
       ) : null}
     </article>
