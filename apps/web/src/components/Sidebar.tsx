@@ -115,6 +115,25 @@ import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
+import { ProjectCollectionDialogHost } from "../custom/projectCollections/ProjectCollectionDialog";
+import {
+  ProjectCollectionHeader,
+  projectCollectionRowId,
+  UncollectedProjectsHeader,
+} from "../custom/projectCollections/ProjectCollectionHeader";
+import {
+  arrangeFolders,
+  findCollection,
+  type ProjectCollections,
+} from "../custom/projectCollections/projectCollections";
+import {
+  projectCollectionMenuItems,
+  runProjectCollectionMenuItem,
+} from "../custom/projectCollections/projectMenu";
+import {
+  projectCollectionActions,
+  useProjectCollections,
+} from "../custom/projectCollections/store";
 import {
   isSubfolderOfRepositoryGroup,
   pickableProjectGroups,
@@ -535,6 +554,7 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
+  readonly projectCollections: ProjectCollections;
 }) {
   const {
     projectScopeKey,
@@ -637,7 +657,7 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
-  const projectFolders =
+  const upstreamFolders =
     folderGroups === null
       ? null
       : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
@@ -664,6 +684,16 @@ function useSidebarThreads(input: {
             canShowLess: showAll && hidden.length > 0,
           };
         });
+  const arrangedFolders =
+    upstreamFolders === null
+      ? null
+      : arrangeFolders<EnvironmentThreadShell, (typeof upstreamFolders)[number]>({
+          folders: upstreamFolders,
+          collections: input.projectCollections,
+          isOpenThread: (thread) => threadShellKey(thread) === routeRowThreadKey,
+          showEmptyCollections: scopedProjectKeys === null,
+        });
+  const projectFolders = arrangedFolders?.folders ?? null;
   const orderedThreads = [
     ...pinnedThreads,
     ...(projectFolders === null
@@ -714,6 +744,7 @@ function useSidebarThreads(input: {
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
+    projectFolderEntries: arrangedFolders?.entries ?? [],
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
@@ -1381,15 +1412,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     draggedProjectKey === null
       ? undefined
       : projectGroups.find((group) => group.projectKey === draggedProjectKey);
+  const projectCollections = useProjectCollections();
   const dropProject = useStableCallback((target: SidebarProjectSnapshot) => {
     if (!draggedProject) return;
-    useUiStateStore
-      .getState()
-      .reorderProjects(
-        projectGroups,
-        projectGroups.indexOf(draggedProject),
-        projectGroups.indexOf(target),
-      );
+    projectCollectionActions.assign(
+      draggedProject,
+      findCollection(projectCollections, target)?.id ?? null,
+    );
+    if (manualProjectOrder)
+      useUiStateStore
+        .getState()
+        .reorderProjects(
+          projectGroups,
+          projectGroups.indexOf(draggedProject),
+          projectGroups.indexOf(target),
+        );
     setDraggedProjectKey(null);
   });
   const startThreadInProjectFolder = useStableCallback((group: SidebarProjectSnapshot) => {
@@ -1425,6 +1462,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       : { id: "pin", label: gt`Pin project`, icon: "pin" },
                   ]
                 : []),
+              ...projectCollectionMenuItems(projectCollections, group),
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
             ],
             position,
@@ -1432,6 +1470,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ),
         );
         if (clicked._tag === "Failure") return;
+        if (runProjectCollectionMenuItem(clicked.value, group)) return;
         switch (clicked.value) {
           case "new-thread":
             startThreadInProjectFolder(group);
@@ -1476,6 +1515,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     workingShelfExpanded,
     toggleWorkingShelf,
     projectFolders,
+    projectFolderEntries,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
     renderedSettledThreads,
@@ -1505,7 +1545,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : scopedProjectGroups
       : null,
     keepEmptyFolders: (group) =>
-      scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+      scopedProjectGroups.length > 0 ||
+      (!group.archived &&
+        (group.pinned || findCollection(projectCollections, group) !== undefined)),
+    projectCollections,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -4287,7 +4330,40 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         continue;
                       }
                       if (projectFolders !== null && item.marker === "active-placeholder") {
-                        for (const folder of projectFolders) {
+                        for (const entry of projectFolderEntries) {
+                          if (entry.kind === "collection") {
+                            const { collection } = entry;
+                            items.push(
+                              <ProjectCollectionHeader
+                                key={`project-collection:${collection.id}`}
+                                collection={collection}
+                                hiddenThreads={entry.hiddenThreads}
+                                draggedProject={draggedProject}
+                                onProjectDropped={() => setDraggedProjectKey(null)}
+                              />,
+                            );
+                            for (const thread of entry.threads) {
+                              items.push(
+                                renderThreadRow(
+                                  thread,
+                                  "active",
+                                  projectCollectionRowId(collection.id),
+                                ),
+                              );
+                            }
+                            continue;
+                          }
+                          if (entry.kind === "uncollected") {
+                            items.push(
+                              <UncollectedProjectsHeader
+                                key="uncollected-projects"
+                                draggedProject={draggedProject}
+                                onProjectDropped={() => setDraggedProjectKey(null)}
+                              />,
+                            );
+                            continue;
+                          }
+                          const { folder } = entry;
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
                           const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
                           items.push(
@@ -4296,8 +4372,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               group={folder.group}
                               collapsed={folder.collapsed}
                               hiddenThreads={folder.hiddenThreads}
-                              onDragProject={manualProjectOrder ? setDraggedProjectKey : undefined}
-                              draggedProject={draggedProject}
+                              onDragProject={
+                                manualProjectOrder || projectCollections.length > 0
+                                  ? setDraggedProjectKey
+                                  : undefined
+                              }
+                              draggedProject={
+                                draggedProject &&
+                                (manualProjectOrder ||
+                                  findCollection(projectCollections, draggedProject) !==
+                                    findCollection(projectCollections, folder.group))
+                                  ? draggedProject
+                                  : undefined
+                              }
                               onDropProject={dropProject}
                               onToggle={toggleProjectFolder}
                               onNewThread={startThreadInProjectFolder}
@@ -4497,6 +4584,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter isElectron={isElectron} />
+      <ProjectCollectionDialogHost projects={scopeGroups} />
     </SidebarFolderDrop>
   );
 }
