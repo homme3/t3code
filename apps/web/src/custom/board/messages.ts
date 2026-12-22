@@ -42,6 +42,9 @@ const en = {
   send: "Send",
   dismiss: "Dismiss",
   sendFailed: "Couldn't send the response.",
+  unsettle: "Un-settle",
+  archive: "Archive",
+  delete: "Delete",
   from: (title: string) => `From ${title}`,
 };
 
@@ -88,6 +91,9 @@ const ja: typeof en = {
   send: "送信",
   dismiss: "回答せずに閉じる",
   sendFailed: "回答を送信できませんでした。",
+  unsettle: "解除",
+  archive: "アーカイブ",
+  delete: "削除",
   from: (title) => `${title} から`,
 };
 

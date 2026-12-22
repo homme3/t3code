@@ -16,6 +16,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import type { BoardCardModel } from "./board";
 import { BoardRequests } from "./BoardRequests";
+import { BoardSettledActions } from "./BoardSettledActions";
 import { BoardTaskTimeline } from "./BoardTaskTimeline";
 import { boardMessages } from "./messages";
 
@@ -108,6 +109,7 @@ export function BoardCard({
           ownRequest={thread.hasPendingApprovals || thread.hasPendingUserInput}
         />
       ) : null}
+      {thread.settledOverride === "settled" ? <BoardSettledActions threadRef={threadRef} /> : null}
     </article>
   );
 }
