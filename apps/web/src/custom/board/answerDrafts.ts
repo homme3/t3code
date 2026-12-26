@@ -22,3 +22,10 @@ export function clearBoardAnswerDraft(requestKey: string) {
     true,
   );
 }
+
+/** 送る前の指示。キーは `環境:スレッド`。 */
+export const useBoardReplyDrafts = create<Record<string, string>>(() => ({}));
+
+export function setBoardReplyDraft(key: string, text: string) {
+  useBoardReplyDrafts.setState({ [key]: text });
+}

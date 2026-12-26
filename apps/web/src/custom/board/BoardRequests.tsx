@@ -1,16 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   buildPendingUserInputAnswers,
   isPendingUserInputOptionSelected,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
 } from "@t3tools/client-runtime/state/pending-user-input";
-import {
-  type AtomCommandResult,
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
 import {
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
@@ -21,7 +15,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 
 import ChatMarkdown from "../../components/ChatMarkdown";
 import { ApprovalText } from "../../components/chat/ApprovalText";
@@ -37,30 +31,9 @@ import { environmentThreadDetails, threadEnvironment } from "../../state/threads
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { clearBoardAnswerDraft, setBoardAnswerDraft, useBoardAnswerDrafts } from "./answerDrafts";
 import { boardMessages } from "./messages";
+import { useResponder } from "./useResponder";
 
 const NO_ANSWERS = {};
-
-/** 送信に成功したあとは、サーバーが依頼を取り下げるまで二重に送らせない。 */
-function useResponder() {
-  const m = useMessages();
-  const [responding, setResponding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const respond = async (send: () => Promise<AtomCommandResult<unknown, unknown>>) => {
-    if (responding) return false;
-    setResponding(true);
-    setError(null);
-    const result = await send();
-    if (result._tag === "Success") return true;
-    if (!isAtomCommandInterrupted(result)) {
-      setError(
-        thrownErrorMessage(squashAtomCommandFailure(result), m) ?? boardMessages().sendFailed,
-      );
-    }
-    setResponding(false);
-    return false;
-  };
-  return { responding, error, respond };
-}
 
 function Note({ children, warning = false }: { children: ReactNode; warning?: boolean }) {
   return (

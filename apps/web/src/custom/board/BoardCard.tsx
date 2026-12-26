@@ -15,6 +15,7 @@ import { useQuietThreadProjection } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import type { BoardCardModel } from "./board";
+import { BoardReply } from "./BoardReply";
 import { BoardRequests } from "./BoardRequests";
 import { BoardTaskTimeline } from "./BoardTaskTimeline";
 import { BoardThreadActions } from "./BoardThreadActions";
@@ -70,6 +71,7 @@ export function BoardCard({
   const threadRef = { environmentId: thread.environmentId, threadId: thread.id };
   const badge = statusBadge(card);
   const needsResponse = status === "approval" || status === "input" || status === "action";
+  const stopped = status === "ready" || status === "failed" || status === "limited";
   return (
     <article
       ref={observe}
@@ -109,9 +111,12 @@ export function BoardCard({
           ownRequest={thread.hasPendingApprovals || thread.hasPendingUserInput}
         />
       ) : null}
+      {view.visible && stopped && thread.settledOverride !== "settled" ? (
+        <BoardReply thread={thread} />
+      ) : null}
       {thread.settledOverride === "settled" ? (
         <BoardThreadActions threadRef={threadRef} actions={["unsettle", "archive", "delete"]} />
-      ) : status === "ready" || status === "failed" || status === "limited" ? (
+      ) : stopped ? (
         <BoardThreadActions threadRef={threadRef} actions={["settle"]} />
       ) : null}
     </article>

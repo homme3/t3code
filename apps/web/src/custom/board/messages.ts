@@ -47,6 +47,14 @@ const en = {
   archive: "Archive",
   delete: "Delete",
   from: (title: string) => `From ${title}`,
+  filter: "Filter sessions",
+  allProjects: "All projects",
+  groups: "Groups",
+  projects: "Projects",
+  latestReply: "Latest reply",
+  showFullReply: "Show full reply",
+  reply: "Send a follow-up",
+  disconnected: "This machine is not connected.",
 };
 
 const ja: typeof en = {
@@ -97,6 +105,14 @@ const ja: typeof en = {
   archive: "アーカイブ",
   delete: "削除",
   from: (title) => `${title} から`,
+  filter: "表示するセッションを絞り込む",
+  allProjects: "すべてのプロジェクト",
+  groups: "グループ",
+  projects: "プロジェクト",
+  latestReply: "最後の返答",
+  showFullReply: "全文を表示",
+  reply: "次の指示を入力",
+  disconnected: "このマシンに接続していません。",
 };
 
 export function boardMessages(): typeof en {

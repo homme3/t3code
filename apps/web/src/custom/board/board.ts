@@ -5,6 +5,7 @@ import {
   resolveThreadListRowStatus,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts";
 
 import type { TaskListPlan } from "../../session-logic";
 
@@ -88,4 +89,17 @@ export function visibleSteps(steps: PlanSteps, expanded: boolean) {
   const current = next >= 0 ? next : steps.length - 1;
   const start = Math.max(0, Math.min(current - 1, steps.length - COLLAPSED_STEP_COUNT));
   return { done, start, steps: steps.slice(start, start + COLLAPSED_STEP_COUNT) };
+}
+
+/** 書き終わった最後の返答。 */
+export function latestReply(
+  messages: ReadonlyArray<
+    Pick<OrchestrationV2ConversationMessage, "id" | "role" | "text" | "streaming">
+  >,
+) {
+  return (
+    messages.findLast(
+      (message) => message.role === "assistant" && !message.streaming && message.text.trim() !== "",
+    ) ?? null
+  );
 }

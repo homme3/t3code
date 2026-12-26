@@ -1,7 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { describe, expect, it } from "vite-plus/test";
 
-import { arrangeBoard, visibleSteps } from "./board";
+import { arrangeBoard, latestReply, visibleSteps } from "./board";
+import { collectionFilter, projectFilter, resolveBoardFilter } from "./boardFilter";
 
 const NOW = "2026-01-02T00:00:00.000Z";
 
@@ -54,6 +55,54 @@ describe("arrangeBoard", () => {
     expect(
       arrange([thread("old"), thread("new", { updatedAt: "2026-01-01T12:00:00.000Z" })]).ready,
     ).toEqual(["new", "old"]);
+  });
+});
+
+describe("resolveBoardFilter", () => {
+  const project = (name: string, ...environments: string[]) =>
+    ({
+      projectKey: name,
+      displayName: name,
+      memberProjects: environments.map((environmentId) => ({
+        environmentId,
+        id: name,
+        physicalProjectKey: `${environmentId}/${name}`,
+      })),
+    }) as never;
+  const projects = [project("a", "mac", "vps"), project("b", "mac"), project("c", "mac")];
+  const collections = [{ id: "work", name: "仕事", collapsed: false, projectKeys: ["a", "mac/b"] }];
+  const resolve = (value: string) => {
+    const filter = resolveBoardFilter(value, collections, projects);
+    return filter && [filter.label, ...filter.projectKeys];
+  };
+
+  it("グループは中の全プロジェクト、プロジェクトは全マシンの分を対象にする", () => {
+    expect(resolve(collectionFilter("work"))).toEqual(["仕事", "mac:a", "vps:a", "mac:b"]);
+    expect(resolve(projectFilter("a"))).toEqual(["a", "mac:a", "vps:a"]);
+  });
+
+  it("消えたグループを選んだままなら絞り込まない", () => {
+    expect(resolve(collectionFilter("deleted"))).toBeNull();
+  });
+});
+
+describe("latestReply", () => {
+  it("書きかけ・空・ユーザーの発言を飛ばす", () => {
+    const message = (id: string, role: string, text: string, streaming = false) => ({
+      id,
+      role,
+      text,
+      streaming,
+    });
+    expect(
+      latestReply([
+        message("old", "assistant", "前"),
+        message("reply", "assistant", "答え"),
+        message("blank", "assistant", " "),
+        message("ask", "user", "次"),
+        message("partial", "assistant", "途中", true),
+      ] as never)?.id,
+    ).toBe("reply");
   });
 });
 

@@ -1,5 +1,6 @@
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import * as Schema from "effect/Schema";
 
 import { resolveThreadLastVisitedAt, useSnoozeWakeClock } from "../../components/Sidebar.logic";
 import { SidebarInset } from "../../components/ui/sidebar";
@@ -10,7 +11,9 @@ import {
 } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { isElectron } from "../../env";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import {
   useAllEnvironmentShellsBootstrapped,
@@ -19,9 +22,14 @@ import {
   useQuietThreadShells,
 } from "../../state/entities";
 import { useUiStateStore } from "../../uiStateStore";
+import { useProjectCollections } from "../projectCollections/store";
 import { arrangeBoard, BOARD_COLUMNS, SETTLED_LIMIT } from "./board";
 import { BoardCard } from "./BoardCard";
+import { ALL_PROJECTS, boardProjectKey, resolveBoardFilter } from "./boardFilter";
+import { BoardFilterSelect } from "./BoardFilterSelect";
 import { boardMessages } from "./messages";
+
+const FILTER_STORAGE_KEY = "t3code:custom:board-filter:v1";
 
 export function BoardPage() {
   const copy = boardMessages();
@@ -35,8 +43,21 @@ export function BoardPage() {
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project]),
   );
+  const collections = useProjectCollections();
+  const projectGroups = useSidebarProjectGroups();
+  const [filterValue, setFilterValue] = useLocalStorage(
+    FILTER_STORAGE_KEY,
+    ALL_PROJECTS,
+    Schema.String,
+  );
+  const filter = resolveBoardFilter(filterValue, collections, projectGroups);
+  const visibleThreads = filterVisibleThreadListThreads(threads, { delegatedUnderParent });
   const columns = arrangeBoard(
-    filterVisibleThreadListThreads(threads, { delegatedUnderParent }),
+    filter === null
+      ? visibleThreads
+      : visibleThreads.filter((thread) =>
+          filter.projectKeys.has(boardProjectKey(thread.environmentId, thread.projectId)),
+        ),
     new Date(nowMs).toISOString(),
     (thread) =>
       resolveThreadLastVisitedAt(
@@ -56,6 +77,13 @@ export function BoardPage() {
               <WorkspaceBreadcrumbText>{copy.board}</WorkspaceBreadcrumbText>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
+          <BoardFilterSelect
+            value={filter === null ? ALL_PROJECTS : filterValue}
+            label={filter?.label ?? copy.allProjects}
+            collections={collections}
+            projects={projectGroups}
+            onChange={setFilterValue}
+          />
         </WorkspacePageHeader>
         <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-3">
           {BOARD_COLUMNS.map((id) => {
